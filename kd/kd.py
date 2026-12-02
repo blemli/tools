@@ -87,7 +87,8 @@ def clear_dest(root):
 
 def complete_dest(ctx, param, incomplete):
     root = kamal_project_root()
-    names = (discover_destinations(root) if root else []) + ["local", "off"]
+    dests = discover_destinations(root) if root else []
+    names = (dests or ["production"]) + ["local", "off"]
     return [CompletionItem(n) for n in names if n.startswith(incomplete)]
 
 
@@ -113,7 +114,7 @@ def cli(ctx):
 
     \b
     kd                 interactive destination picker
-    kd DEST            set destination (a deploy.<DEST>.yml, "local" or "off")
+    kd DEST            set destination (a deploy.<DEST>.yml, "production" for a bare deploy.yml, "local" or "off")
     kd env             print current destination
     kd run -- ARGS...  kamal wrapper (used by the kamal() shell function)
     kd open            open the site URL for the current destination
@@ -138,11 +139,16 @@ def apply_dest(root, dest, dests):
     elif dest in ("off", "clear", "none"):
         clear_dest(root)
         click.echo("kamal destination cleared")
-    else:
-        if not dests:
-            click.echo("No destinations available (no deploy.<dest>.yml files). "
-                       "Use 'local' or 'off'.")
+    elif not dests:
+        # bare project: deploy.yml is production, no -d needed. Storing
+        # "production" arms the destructive-command guard in `kd run`.
+        if dest != "production":
+            click.echo(f"Unknown: {dest} (no deploy.<dest>.yml files; "
+                       "available: production, local, off)")
             sys.exit(1)
+        write_dest(root, dest)
+        click.echo("kamal destination: production (deploy.yml)")
+    else:
         if dest not in dests:
             click.echo(f"Unknown: {dest} (available: {' '.join(dests)}, local, off)")
             sys.exit(1)
@@ -161,12 +167,15 @@ def interactive_menu():
         click.echo("  No deploy.<dest>.yml files found.")
         click.echo("  deploy.yml is used directly (no -d flag needed).")
         click.echo("")
-        click.echo("  1) local")
-        click.echo("  2) off (clear)")
+        click.echo("  1) production (deploy.yml)")
+        click.echo("  2) local")
+        click.echo("  3) off (clear)")
         choice = input("> ").strip()
-        if choice in ("1", "l"):
+        if choice in ("1", "p", "production"):
+            dest = "production"
+        elif choice in ("2", "l", "local"):
             dest = "local"
-        elif choice in ("2", "o", "off"):
+        elif choice in ("3", "o", "off"):
             dest = "off"
         else:
             click.echo("Invalid choice.")
@@ -380,13 +389,13 @@ def open_cmd(dest_opt, dest_arg):
         url = f"http://localhost:{port}"
     else:
         root = require_project()
-        dest_yml = root / "config" / f"deploy.{dest}.yml"
+        # kamal merges deploy.<dest>.yml over deploy.yml; a bare project's
+        # "production" has no destination file at all, so deploy.yml is the fallback
         host = None
-        if dest_yml.is_file():
-            host = (load_yaml(dest_yml).get("proxy") or {}).get("host")
-            if not host:
-                # kamal merges destination over base config — host may live in deploy.yml
-                host = (load_yaml(root / "config" / "deploy.yml").get("proxy") or {}).get("host")
+        for yml in (root / "config" / f"deploy.{dest}.yml", root / "config" / "deploy.yml"):
+            host = (load_yaml(yml).get("proxy") or {}).get("host") if yml.is_file() else None
+            if host:
+                break
         if not host:
             click.echo(f"No host found for destination: {dest}", err=True)
             sys.exit(1)
