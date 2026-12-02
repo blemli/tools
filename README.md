@@ -52,6 +52,7 @@ irm blem.li/tools_win | iex
 | **csv2json**     | convert CSV files to JSON       | `csv2json [INPUT] [OUTPUT]` | ✅   |      |       |
 | **verse**        | retrieve bible verses                                     | `verse [VERSE]`             | ✅   |      |       |
 | **dirtygit**     | show git repositories with uncommited or unpushed changes | `dirtygit`                  | ✅   |      |       |
+| **git-reorder**  | reorder the last commits: numbered log, interactive rebase of the last N, or positions/hashes in the new order without an editor | `git reorder` / `git reorder [N]` / `git reorder 1 3 2` | ✅   |      |       |
 | **vcf2img** | extract the image from a contact | `vcf2img [INPUT] [OUTPUT]` | ✅ | | |
 | **drivefind**    | detect a newly plugged-in drive and print its mount point (or device path with `--dev`) | `drivefind [--dev]`         | ✅   |      |       |
 
